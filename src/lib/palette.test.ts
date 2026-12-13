@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	PALETTE_METHODS,
 	contrastRatio,
 	generatePalette,
 	hexToHsl,
@@ -9,8 +10,46 @@ import {
 	rgbToHex,
 	rgbToHsl,
 	rgbToOklch,
-	randomHex
+	randomHex,
+	type PaletteMethodId,
+	type RoleName
 } from './palette';
+
+/** Forventede hue-offsets per metode (grader fra basen). */
+const FORVENTET_OFFSETS: Record<PaletteMethodId, Record<RoleName, number>> = {
+	fibonacci: { Primary: 0, Text: 34, Background: 0, Accent: 144, Muted: 55, Surface: 0 },
+	goldenAngle: {
+		Primary: 0,
+		Text: 137.5,
+		Background: 275,
+		Accent: 412.5,
+		Muted: 550,
+		Surface: 687.5
+	},
+	complementary: { Primary: 0, Text: 0, Background: 0, Accent: 180, Muted: 180, Surface: 0 },
+	splitComplementary: { Primary: 0, Text: 34, Background: 0, Accent: 150, Muted: 210, Surface: 0 },
+	analogous: { Primary: 0, Text: 34, Background: 0, Accent: 30, Muted: -30, Surface: 15 },
+	triadic: { Primary: 0, Text: 34, Background: 0, Accent: 120, Muted: 240, Surface: 0 },
+	tetradic: { Primary: 0, Text: 34, Background: 0, Accent: 90, Muted: 180, Surface: 270 },
+	monochromatic: { Primary: 0, Text: 0, Background: 0, Accent: 0, Muted: 0, Surface: 0 }
+};
+
+const ROLES: RoleName[] = ['Primary', 'Text', 'Background', 'Accent', 'Muted', 'Surface'];
+
+/** Inkl. ekstreme: svart, hvit, fullt mettede og nøytrale inputfarger. */
+const INPUT_SETT = [
+	'#e91e63',
+	'#000000',
+	'#ffffff',
+	'#ff0000',
+	'#00ff00',
+	'#0000ff',
+	'#808080',
+	'#123456',
+	'#f7e39a'
+];
+
+const normHue = (h: number) => ((h % 360) + 360) % 360;
 
 describe('konverteringer', () => {
 	it('hex -> rgb', () => {
@@ -111,5 +150,53 @@ describe('palettgenerering', () => {
 		for (let i = 0; i < 20; i++) {
 			expect(randomHex()).toMatch(/^#[0-9a-f]{6}$/);
 		}
+	});
+});
+
+describe('palettmetoder', () => {
+	it('alle 8 metoder er definert med norsk navn og beskrivelse', () => {
+		expect(PALETTE_METHODS).toHaveLength(8);
+		for (const m of PALETTE_METHODS) {
+			expect(m.label.length).toBeGreaterThan(0);
+			expect(m.beskrivelse.length).toBeGreaterThan(0);
+		}
+	});
+
+	for (const metode of PALETTE_METHODS) {
+		describe(metode.id, () => {
+			it('hue-offsets følger metodens oppskrift', () => {
+				const base = hexToHsl('#e91e63');
+				const p = generatePalette('#e91e63', { method: metode.id });
+				for (const rolle of ROLES) {
+					const swatch = p[rolle.toLowerCase() as 'primary' | 'text' | 'background' | 'accent' | 'muted' | 'surface'];
+					const forventet = normHue(base.h + FORVENTET_OFFSETS[metode.id][rolle]);
+					// Tekst kan få justert L av autofiksen, men hue skal være urørt
+					expect(swatch.hsl.h).toBe(Math.round(forventet));
+				}
+			});
+
+			it('tekst/bakgrunn-kontrast >= 4.5 for alle inputfarger', () => {
+				for (const hex of INPUT_SETT) {
+					const p = generatePalette(hex, { method: metode.id });
+					const ratio = contrastRatio(p.text.rgb, p.background.rgb);
+					expect(ratio).toBeGreaterThanOrEqual(4.5);
+					expect(p.textContrast).toBeCloseTo(ratio, 4);
+				}
+			});
+		});
+	}
+
+	it('analog med base nær 0° gir gyldig (ikke-negativ) hue for Muted', () => {
+		const p = generatePalette('#0a0a0a', { method: 'analogous' });
+		expect(p.muted.hsl.h).toBeGreaterThanOrEqual(0);
+		expect(p.muted.hsl.h).toBeLessThan(360);
+	});
+
+	it('monokrom gir samme hue for alle roller (med mettet input)', () => {
+		const p = generatePalette('#e91e63', { method: 'monochromatic' });
+		const hues = ROLES.map(
+			(r) => p[r.toLowerCase() as 'primary' | 'text' | 'background' | 'accent' | 'muted' | 'surface'].hsl.h
+		);
+		for (const h of hues) expect(h).toBe(p.primary.hsl.h);
 	});
 });

@@ -9,6 +9,126 @@ export const FIB_PERCENTS: number[] = [13, 21, 34, 55, 70, 81, 89, 100];
 /** Golden angle-tilnærming fra reellen: roter hue med 144°. */
 export const GOLDEN_ANGLE = 144;
 
+/** Den ekte golden angle-vinkelen (ca. 137,5°). */
+export const TRUE_GOLDEN_ANGLE = 137.5;
+
+/** Id-er for alle palettmetodene. */
+export type PaletteMethodId =
+	| 'fibonacci'
+	| 'goldenAngle'
+	| 'complementary'
+	| 'splitComplementary'
+	| 'analogous'
+	| 'triadic'
+	| 'tetradic'
+	| 'monochromatic';
+
+export interface PaletteMethod {
+	id: PaletteMethodId;
+	/** Norsk visningsnavn */
+	label: string;
+	/** Kort norsk beskrivelse av metoden */
+	beskrivelse: string;
+	/** Hue-offsets og eventuelle S/L-avvik fra standardbanken */
+	recipe: Partial<Record<RoleName, Partial<RoleAdjust>>>;
+}
+
+/**
+ * Klassiske fargeteori-metoder. Metoden bestemmer hue-familien;
+ * rollene (Primary/Text/Background/...) beholder funksjonen sin,
+ * og Text↔Background kontrastjusteres alltid automatisk.
+ */
+export const PALETTE_METHODS: PaletteMethod[] = [
+	{
+		id: 'fibonacci',
+		label: 'Fibonacci',
+		beskrivelse: 'Hue roteres i Fibonacci-grader (golden angle +144°), S/L fra Fibonacci-prosentene.',
+		recipe: {}
+	},
+	{
+		id: 'goldenAngle',
+		label: 'Golden angle',
+		beskrivelse: 'Hue roteres 137,5° per trinn — jevn spredning rundt hele fargesirkelen.',
+		recipe: {
+			Primary: { hueOffset: 0 },
+			Text: { hueOffset: TRUE_GOLDEN_ANGLE },
+			Background: { hueOffset: TRUE_GOLDEN_ANGLE * 2 },
+			Accent: { hueOffset: TRUE_GOLDEN_ANGLE * 3 },
+			Muted: { hueOffset: TRUE_GOLDEN_ANGLE * 4 },
+			Surface: { hueOffset: TRUE_GOLDEN_ANGLE * 5 }
+		}
+	},
+	{
+		id: 'complementary',
+		label: 'Komplementær',
+		beskrivelse: 'Aksenten ligger rett overfor basen (+180°); tekst og bakgrunn nøytraliseres.',
+		recipe: {
+			Text: { hueOffset: 0, s: 13 },
+			Background: { hueOffset: 0, s: 8 },
+			Accent: { hueOffset: 180 },
+			Muted: { hueOffset: 180, s: 21 }
+		}
+	},
+	{
+		id: 'splitComplementary',
+		label: 'Splittkomplementær',
+		beskrivelse: 'Aksent +150° og dempet +210° — kontrast uten komplementærens spenning.',
+		recipe: {
+			Accent: { hueOffset: 150 },
+			Muted: { hueOffset: 210 }
+		}
+	},
+	{
+		id: 'analogous',
+		label: 'Analog',
+		beskrivelse: 'Nabofarger på fargesirkelen (±30°) — rolig og harmonisk.',
+		recipe: {
+			Accent: { hueOffset: 30 },
+			Muted: { hueOffset: -30 },
+			Surface: { hueOffset: 15 }
+		}
+	},
+	{
+		id: 'triadic',
+		label: 'Triadisk',
+		beskrivelse: 'Tre farger jevnt fordelt: +120° og +240° rundt basen.',
+		recipe: {
+			Accent: { hueOffset: 120 },
+			Muted: { hueOffset: 240 }
+		}
+	},
+	{
+		id: 'tetradic',
+		label: 'Tetradisk',
+		beskrivelse: 'Fire farger i kvadrat: +90°, +180° og +270° rundt basen.',
+		recipe: {
+			Accent: { hueOffset: 90 },
+			Muted: { hueOffset: 180 },
+			Surface: { hueOffset: 270 }
+		}
+	},
+	{
+		id: 'monochromatic',
+		label: 'Monokrom',
+		beskrivelse: 'Én hue, variasjon kun i metning og lysstyrke (Fibonacci-prosentene).',
+		recipe: {
+			Text: { hueOffset: 0 },
+			Background: { hueOffset: 0 },
+			Accent: { hueOffset: 0 },
+			Muted: { hueOffset: 0 },
+			Surface: { hueOffset: 0 }
+		}
+	}
+];
+
+export const DEFAULT_METHOD: PaletteMethodId = 'fibonacci';
+
+export function methodById(id: PaletteMethodId): PaletteMethod {
+	const m = PALETTE_METHODS.find((x) => x.id === id);
+	if (!m) throw new Error(`Ukjent palettmetode: ${id}`);
+	return m;
+}
+
 export interface Rgb {
 	r: number;
 	g: number;
@@ -261,6 +381,8 @@ export function ensureTextContrast(
 }
 
 export interface GenerateOptions {
+	/** palettmetode (default: fibonacci) */
+	method?: PaletteMethodId;
 	adjustments?: Partial<Record<RoleName, Partial<RoleAdjust>>>;
 	/** mål-kontrast for Text↔Background (default 4.5, WCAG AA) */
 	textContrastTarget?: number;
@@ -270,15 +392,31 @@ export interface GenerateOptions {
 
 export function generatePalette(inputHex: string, options: GenerateOptions = {}): Palette {
 	const base = hexToHsl(inputHex);
-	const adj = { ...DEFAULT_ADJUSTMENTS };
+	const metode = methodById(options.method ?? DEFAULT_METHOD);
+	// Start med S/L-verdibanken, bruk metodens hue-offsets (og eventuelle S/L-avvik),
+	// og la eksplisitte adjustments overstyre alt (brukes av sliderne).
+	const adj: Record<RoleName, RoleAdjust> = {
+		Primary: { ...DEFAULT_ADJUSTMENTS.Primary },
+		Text: { ...DEFAULT_ADJUSTMENTS.Text },
+		Background: { ...DEFAULT_ADJUSTMENTS.Background },
+		Accent: { ...DEFAULT_ADJUSTMENTS.Accent },
+		Muted: { ...DEFAULT_ADJUSTMENTS.Muted },
+		Surface: { ...DEFAULT_ADJUSTMENTS.Surface }
+	};
+	for (const [role, patch] of Object.entries(metode.recipe)) {
+		adj[role as RoleName] = { ...adj[role as RoleName], ...patch };
+	}
 	for (const [role, patch] of Object.entries(options.adjustments ?? {})) {
 		adj[role as RoleName] = { ...adj[role as RoleName], ...patch };
 	}
-	const hslFor = (role: RoleName): Hsl => ({
-		h: base.h + adj[role].hueOffset,
-		s: adj[role].s,
-		l: adj[role].l
-	});
+	const hslFor = (role: RoleName): Hsl => {
+		const hue = base.h + adj[role].hueOffset;
+		return {
+			h: ((hue % 360) + 360) % 360,
+			s: adj[role].s,
+			l: adj[role].l
+		};
+	};
 
 	const primary = makeSwatch('Primary', hslFor('Primary'));
 	const background = makeSwatch('Background', hslFor('Background'));
