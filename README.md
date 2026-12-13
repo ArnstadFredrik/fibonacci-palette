@@ -1,27 +1,42 @@
 # Fibonacci-palett
 
-En liten webapp som genererer harmoniske fargepaletter fra **én inputfarge**, etter
-Fibonacci-metoden fra Instagram-reellen _«Fibonacci sequence to make your color palette»_.
+En liten webapp som genererer harmoniske fargepaletter fra **én inputfarge** — med
+Fibonacci-metoden fra Instagram-reellen _«Fibonacci sequence to make your color palette»_
+og syv klassiske fargeteori-metoder i tillegg.
 
-## Hvordan metoden fungerer
+## Slik fungerer appen
 
-- **Fibonacci-verdibanken**: `1 1 2 3 5 8 13 21 34 55 89 144` brukes som verdier for metning,
-  lysstyrke og hue-rotasjoner.
-- **Golden angle**: hue roteres **144°** mellom roller (golden angle-tilnærmingen — samme
-  sprang som reellen bruker, f.eks. 300° + 144° = 84°).
-- **Metning/lysstyrke** settes til Fibonacci-tall oppfattet som prosenter (13 %, 21 %, 34 %,
-  55 %, 70 %, 81 %, 89 %, 100 %).
-- **Roller**: Primary (inputfargen), Text, Background, Accent (+144°), pluss Muted (+55°)
-  og Surface som ekstra støtteroller.
-- **WCAG-kontrast**: kontrasten mellom tekst- og bakgrunnsfarge beregnes (relative luminance),
-  vises med AA/AAA-badge, og justeres automatisk (ljosstyrke) hvis den er under 4,5 : 1.
+**Trinn 1 — landingsiden:** Velg en farge (fargevelger eller hex) og en metode. Paletten
+vises som store, skjermfyllende swatch-striper — klikk på en stripe for å kopiere hex-koden.
+Et lite visningskort (overskrift, brødtekst, knapper, badge) forhåndsviser paletten i bruk.
+
+**Trinn 2 — «Koder og eksport»:** Alle kodene (HEX / RGB / HSL / OKLCH per rolle med
+kopiering), finjustering av metning/lysstyrke per rolle, eksportfaner og nedlastinger.
+
+## De åtte palettmetodene
+
+Metoden bestemmer **hue-familien**; rollene beholder funksjonen sin
+(Primary / Text / Background / Accent / Muted / Surface). Kontrasten mellom tekst- og
+bakgrunnsfarge justeres alltid automatisk til minst WCAG AA (4,5 : 1) — for alle metoder.
+
+1. **Fibonacci** — hue roteres i Fibonacci-grader (golden angle +144° mellom roller);
+   metning/lysstyrke hentes fra Fibonacci-prosentene (13, 21, 34, 55, 70, 81, 89, 100 %).
+2. **Golden angle** — hue roteres 137,5° per trinn, jevn spredning rundt fargesirkelen.
+3. **Komplementær** — aksent +180°; tekst og bakgrunn nøytraliseres.
+4. **Splittkomplementær** — aksent +150°, dempet +210°.
+5. **Analog** — nabofarger: +30°, −30° (+15° for overflate).
+6. **Triadisk** — +120° og +240° rundt basen.
+7. **Tetradisk** — fire farger i kvadrat: +90°, +180°, +270°.
+8. **Monokrom** — én hue, variasjon kun i metning og lysstyrke (Fibonacci-prosentene).
 
 ## Funksjoner
 
-- Color-picker, hex-input, tilfeldig farge og «gjenopprett fra reellen»-preset
-- Store swatch-kort med HEX / RGB / HSL / OKLCH — klikk for å kopiere
+- Color-picker, hex-input og tilfeldig farge; hero-bakgrunnen toner subtilt i valgt farge
+- Metodevelger (pill-knapper) som bytter palett umiddelbart
+- Store palett-striper med hex ved hover og klikk-for-å-kopiere («Kopiert!»-feedback)
+- Live-forhåndsvisning (overskrift, brødtekst, knapper, badge) stylet med paletten
+- Koder per rolle: HEX / RGB / HSL / OKLCH — klikk for å kopiere
 - Slidere for metning/lysstyrke per rolle med Fibonacci-prosent-snarveier
-- Live-forhåndsvisning (overskrift, brødtekst, knapper)
 - Eksport: CSS custom properties, Tailwind v4 `@theme`, Tailwind v3 config, JSON,
   rå lister (HEX/RGB/HSL/OKLCH), **.ase** (Adobe Swatch Exchange) og **.gpl** (GIMP)
 
@@ -30,7 +45,7 @@ Fibonacci-metoden fra Instagram-reellen _«Fibonacci sequence to make your color
 ```sh
 npm install
 npm run dev      # dev-server
-npm run test     # vitest (fargematematikk, ASE roundtrip, eksport)
+npm run test     # vitest (fargematematikk, alle 8 metoder, ASE roundtrip, eksport)
 npm run build    # statisk bygg til build/
 npm run preview  # forhåndsvis bygg
 ```
