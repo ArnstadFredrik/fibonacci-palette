@@ -616,9 +616,7 @@
 		border-radius: 999px;
 		padding: 0.42rem 0.95rem;
 		font-size: 0.9rem;
-		transition:
-			background-color 0.15s ease,
-			border-color 0.15s ease;
+		transition: border-color 0.15s ease;
 	}
 	.pill:hover {
 		border-color: #a89fa4;
