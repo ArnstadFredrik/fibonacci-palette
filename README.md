@@ -42,4 +42,9 @@ med de offisielle `actions/upload-pages-artifact` + `actions/deploy-pages`-stege
 Base path er satt til `/fibonacci-palette` i `svelte.config.js` slik at alt passer
 under repoet sitt Pages-subpath.
 
+> **Engangs-oppsett:** GitHub tillater ikke at `GITHUB_TOKEN` oppretter en Pages-site
+> via API. Aktiver én gang i repoet: *Settings → Pages → Build and deployment →
+> Source: **GitHub Actions***. Etter det deployer hver push til `main` automatisk
+> (workflowen kan også trigges manuelt via *Run workflow*).
+
 Live: <https://arnstadfredrik.github.io/fibonacci-palette/>
